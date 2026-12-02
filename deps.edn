@@ -31,4 +31,6 @@
          :exec-args   {:dirs ["test-code"]}}
   ;; the browser tests, through shadow-cljs:  npm install && npx shadow-cljs compile test
   :cljs {:extra-paths ["test-code"]
-         :extra-deps  {thheller/shadow-cljs {:mvn/version "3.5.7"}}}}}
+         :extra-deps  {thheller/shadow-cljs {:mvn/version "3.5.7"}
+                       ;; the Node half's tests: answers through groundwork-node, as an app's
+                       io.github.p4ulcristian/groundwork-node {:git/tag "v0.2.0" :git/sha "c76ae3f"}}}}}

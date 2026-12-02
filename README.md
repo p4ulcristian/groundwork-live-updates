@@ -130,6 +130,40 @@ and [listening's numbers](decisions/2026-10-22-listening-s-numbers-are-settings.
 (def stop (live-updates/watch-question! store [:orders/of-shop {:shop/id shop-id}] show-orders!))
 ```
 
+## On Node
+
+A Groundwork app whose server is ClojureScript on Node
+([groundwork-node](https://github.com/p4ulcristian/groundwork-node)) takes the server half
+from `groundwork-live-updates.node`: the same messages, notes and table names as the JVM
+half, so the browser half and groundwork-screens can't tell the two apart. What the JVM
+gets from groundwork-postgres, the Node half does itself, with the app's node-postgres pool.
+
+| name | does |
+|---|---|
+| `setup-statements` | the deploy's statements, for the app's migration as the tables' owner: the folder `groundwork_live_updates`, the very `tell.sql`, and three statement triggers per table that tells (`{:folder "public" :table "orders" :live-updates :tell}` or `[:silent "why"]`, every table written out); safe to run again |
+| `start-listening!` `stop-listening!` `is-listening?` | LISTEN on one connection of the pool; `listening-settings-shape` as on the JVM (`:check-stopped-every-ms` unused); options `:log`, `:tables`, `:push!`, `:find-line-key`, all required; after a break it listens again and tells every line `missed` |
+| `add-sse-line!` `remove-sse-line!` `count-open-lines` | for groundwork-node's `:on-sse-open` / `:on-sse-close` |
+| `put-table-notes-into-handlers` `note-query!` | each answer notes `{:tables [...]}` (or `"any"`) from what its steps' queries named: the app's query function calls `(note-query! sql default-folder)` with each statement; gathered per handler with `node:async_hooks`, promises included |
+| `list-tables-in-sql` | the tables a statement reads or writes (FROM, JOIN, INTO, UPDATE, DELETE FROM), a WITH's own names left out, Postgres's set functions reading none, any other table function `:unknown` |
+
+```clojure
+(require '[groundwork-live-updates.node :as live] '[groundwork-node.api :as node])
+
+(def tables [{:folder "public" :table "orders" :live-updates :tell}
+             {:folder "public" :table "logs"   :live-updates [:silent "no screen shows logs"]}])
+;; the deploy: (doseq [sql (live/setup-statements tables)] (run-as-owner! sql))
+
+(def bell (live/start-listening! pool {:batch-window-ms 50 :check-stopped-every-ms 500 :reconnect-after-ms 1000 :stop-wait-ms 2000}
+                                 {:log log :tables tables
+                                  :push! #(node/send-message-on-sse-line! %1 %2 nil)
+                                  :find-line-key :groundwork-node/id}))
+(def open-line! (node/make-sse-answerer {:shaper shaper :log log :lines (node/make-sse-lines) :ping-every-ms 15000
+                                         :sse-reconnect-after-ms 3000
+                                         :on-sse-open #(live/add-sse-line! bell %) :on-sse-close #(live/remove-sse-line! bell %)}))
+(def answer! (node/make-http-answerer (live/put-table-notes-into-handlers handlers) {:shaper shaper :log log :max-body-bytes 1048576}))
+;; and in the app's query function: (live/note-query! sql "public")
+```
+
 ## Tests
 
 ```sh
