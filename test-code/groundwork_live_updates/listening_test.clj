@@ -114,7 +114,7 @@
   (run-sql! owner-pool "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS groundwork_live_updates CASCADE; DROP SCHEMA IF EXISTS groundwork_postgres CASCADE")
   (run-sql! owner-pool "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'groundwork_live_updates_app') THEN CREATE ROLE groundwork_live_updates_app LOGIN; END IF; END $$")
   (let [tables (live-updates/put-live-updates-on-tables [shops logs])]
-    @(:slow-part (postgres/migrate! owner-pool {:tables tables :extensions [] :functions live-updates/function-files :views []}
+    @(:slow-part (postgres/migrate! owner-pool {:tables tables :extensions [] :provider-extensions [] :functions live-updates/function-files :views []}
                                   [] (assoc migrate-options :log log)))
     (postgres/grant-tables-to-role! owner-pool tables "groundwork_live_updates_app")))
 
