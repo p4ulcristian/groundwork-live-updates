@@ -144,6 +144,7 @@ gets from groundwork-postgres, the Node half does itself, with the app's node-po
 | `start-listening!` `stop-listening!` `is-listening?` | LISTEN on one connection of the pool; `listening-settings-shape` as on the JVM (`:check-stopped-every-ms` unused); options `:log`, `:tables`, `:push!`, `:find-line-key`, all required; after a break it listens again and tells every line `missed` |
 | `add-sse-line!` `remove-sse-line!` `count-open-lines` | for groundwork-node's `:on-sse-open` / `:on-sse-close` |
 | `put-table-notes-into-handlers` `note-query!` | each answer notes `{:tables [...]}` (or `"any"`) from what its steps' queries named: the app's query function calls `(note-query! sql default-folder)` with each statement; gathered per handler with `node:async_hooks`, promises included |
+| `note-tables!` | notes tables by name (or `:unknown`) when the SQL doesn't say them: a view's base tables, which the view itself never tells |
 | `list-tables-in-sql` | the tables a statement reads or writes (FROM, JOIN, INTO, UPDATE, DELETE FROM), a WITH's own names left out, Postgres's set functions reading none, any other table function `:unknown` |
 
 ```clojure
@@ -156,7 +157,7 @@ gets from groundwork-postgres, the Node half does itself, with the app's node-po
 (def bell (live/start-listening! pool {:batch-window-ms 50 :check-stopped-every-ms 500 :reconnect-after-ms 1000 :stop-wait-ms 2000}
                                  {:log log :tables tables
                                   :push! #(node/send-message-on-sse-line! %1 %2 nil)
-                                  :find-line-key :groundwork-node/id}))
+                                  :find-line-key #(:groundwork-node/id %)}))
 (def open-line! (node/make-sse-answerer {:shaper shaper :log log :lines (node/make-sse-lines) :ping-every-ms 15000
                                          :sse-reconnect-after-ms 3000
                                          :on-sse-open #(live/add-sse-line! bell %) :on-sse-close #(live/remove-sse-line! bell %)}))

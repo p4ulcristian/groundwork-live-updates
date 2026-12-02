@@ -199,7 +199,9 @@
 (defonce ^:private storage (AsyncLocalStorage.))
 
 (def ^:private keywords-before-a-table
-  #"(?i)\b(from|join|into|update|table|delete\s+from)\s+((?:\"(?:[^\"]|\"\")+\"|[a-z_][a-z0-9_$]*)(?:\s*\.\s*(?:\"(?:[^\"]|\"\")+\"|[a-z_][a-z0-9_$]*))?)\s*(\()?")
+  ;; not a table's: ON CONFLICT … DO UPDATE, SELECT … FOR UPDATE, IS DISTINCT
+  ;; FROM, extract(epoch FROM t), substring(s FROM 2), trim(both FROM s)
+  #"(?i)(?<!\b(?:do|for|distinct)\s+)(?<!\b(?:extract|substring|trim|overlay|position)\s*\([^()]*)\b(from|join|into|update|table|delete\s+from)\s+((?:\"(?:[^\"]|\"\")+\"|[a-z_][a-z0-9_$]*)(?:\s*\.\s*(?:\"(?:[^\"]|\"\")+\"|[a-z_][a-z0-9_$]*))?)\s*(\()?")
 
 (def ^:private reads-no-table
   "Postgres's own set-returning functions: FROM unnest(…) reads no table."
@@ -227,7 +229,7 @@
                     :let [parts (map (comp unquote-name str/trim) (str/split qualified #"\."))
                           [folder table] (if (= 2 (count parts)) parts [nil (first parts)])]
                     :when (not (and (nil? folder) (ctes table)))
-                    :when (not (#{"select" "lateral" "only" "values"} table))
+                    :when (not (#{"select" "lateral" "only" "values" "if"} table))
                     :when (not (and paren (nil? folder) (reads-no-table table)))]
                 ;; FROM f(…) or JOIN f(…) is a table function; INTO t (a, b) a column list
                 (if (and paren (#{"from" "join"} (str/lower-case keyword))) :unknown (name-of-table (or folder default-folder) table)))]
@@ -242,6 +244,14 @@
    (when-let [read (.getStore storage)]
      (let [tables (list-tables-in-sql sql default-folder)]
        (swap! read (fn [r] (if (or (= :unknown r) (= :unknown tables)) :unknown (into r tables))))))))
+
+(defn note-tables!
+  "Notes tables by name (name-of-table), or :unknown, on the answer being
+   made, as note-query! does for a statement's: for what the app knows its
+   SQL reads that no name in it says (a view's tables). Outside, nothing."
+  [tables]
+  (when-let [read (.getStore storage)]
+    (swap! read (fn [r] (if (or (= :unknown r) (= :unknown tables)) :unknown (into r tables))))))
 
 (defn- turn-tables-into-notes [read]
   {:tables (if (= :unknown read) "any" (vec (sort read)))})

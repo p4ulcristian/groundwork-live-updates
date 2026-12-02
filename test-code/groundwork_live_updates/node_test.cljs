@@ -32,7 +32,13 @@
     (is (= [] (live/list-tables-in-sql "SELECT now()" "public")))
     (is (= [] (live/list-tables-in-sql "SELECT * FROM generate_series(1, 3)" "public")))
     (is (= ["orders"] (live/list-tables-in-sql "SELECT * FROM orders o JOIN LATERAL jsonb_array_elements(o.items) i ON true" "public")))
-    (is (= :unknown (live/list-tables-in-sql "SELECT * FROM my_report(1, 3)" "public")))))
+    (is (= :unknown (live/list-tables-in-sql "SELECT * FROM my_report(1, 3)" "public"))))
+  (testing "words that look like a table's keyword but aren't"
+    (is (= ["people"] (live/list-tables-in-sql "INSERT INTO people (email) VALUES ($1) ON CONFLICT (email) DO UPDATE SET last_seen = now()" "public")))
+    (is (= ["jobs"] (live/list-tables-in-sql "SELECT id FROM jobs WHERE state = 'new' FOR UPDATE SKIP LOCKED" "public")))
+    (is (= ["jobs"] (live/list-tables-in-sql "SELECT extract(epoch FROM j.at), substring(j.name FROM 2), trim(both FROM j.name) FROM jobs j" "public")))
+    (is (= ["jobs"] (live/list-tables-in-sql "SELECT 1 FROM jobs WHERE a IS DISTINCT FROM b" "public")))
+    (is (= [] (live/list-tables-in-sql "CREATE TABLE IF NOT EXISTS jobs (id int)" "public")))))
 
 (deftest the-deploys-statements
   (let [sql (live/setup-statements [{:folder "public" :table "orders" :live-updates :tell}
@@ -57,6 +63,7 @@
                  :steps [{:name :read
                           :enter (fn [c] (-> (fake-query! "SELECT * FROM orders JOIN shops ON true")
                                              (.then (fn [_] (fake-query! "SELECT * FROM people")))
+                                             (.then (fn [r] (live/note-tables! ["people" "carts"]) r))
                                              (.then #(steps/add-answer-to-context c %))))}]}
     :orders/odd {:params-shape nil :answer-shape nil :refusals {}
                  :steps [{:name :read :enter (fn [c] (.then (fake-query! "SELECT * FROM my_report($1)") #(steps/add-answer-to-context c %)))}]}}))
@@ -65,10 +72,11 @@
   (async done
     (-> (node/answer-message handlers nil {:orders/all {} :orders/odd {}} {:shaper shaper :log (fn [& _]) :max-body-bytes 1000})
         (.then (fn [a]
-                 (is (= {:tables ["orders" "people" "shops"]} (get-in a [:groundwork-steps/notes :orders/all])))
+                 (is (= {:tables ["carts" "orders" "people" "shops"]} (get-in a [:groundwork-steps/notes :orders/all])))
                  (is (= {:tables "any"} (get-in a [:groundwork-steps/notes :orders/odd])))
                  ;; outside a handler, nothing is gathered
                  (is (nil? (live/note-query! "SELECT * FROM orders")))
+                 (is (nil? (live/note-tables! ["orders"])))
                  (done))))))
 
 ;; -----------------------------------------------------------------------------
