@@ -18,7 +18,7 @@ at once, past the window
 decides no one's access.
 
 ```clojure
-io.github.p4ulcristian/groundwork-live-updates {:git/tag "v0.7.2" :git/sha "581458a"}
+io.github.p4ulcristian/groundwork-live-updates {:git/tag "v0.7.3" :git/sha "968495f"}
 ```
 
 Needs [groundwork-postgres](https://github.com/p4ulcristian/groundwork-postgres) (Postgres: the
