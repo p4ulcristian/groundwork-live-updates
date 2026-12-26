@@ -10,16 +10,16 @@
   ;; a reference what it does on delete, update and when checked, an index as a map;
   ;; migrate! takes {:tables :extensions :functions :views}; run-in-transaction! takes the
   ;; caller's :log
-  io.github.p4ulcristian/groundwork-postgres   {:git/tag "v0.6.0" :git/sha "1e6e399"}
+  io.github.p4ulcristian/groundwork-postgres   {:git/tag "v0.6.1" :git/sha "3863dd847be976e980f09e8668db067718fa6ff9"}
   ;; groundwork-steps: a handler's notes and the message's log in its steps' context, and the
   ;; browser's no-answer refusal (the lines a change is told on are the app's, handed in)
-  io.github.p4ulcristian/groundwork-steps {:git/tag "v0.1.0" :git/sha "ed9458e"}
+  io.github.p4ulcristian/groundwork-steps {:git/tag "v0.2.0" :git/sha "64854756a6d22c14675d0604a5dec52a8bdaaa4a"}
   ;; the app's meter, handed in: changes heard, lines told, whether it listens
   io.github.p4ulcristian/groundwork-metrics    {:git/tag "v0.1.7" :git/sha "53c7099"}
   ;; the settings checked by their shapes
-  metosin/malli                  {:mvn/version "0.20.3"}
+  metosin/malli                  {:mvn/version "0.20.4"}
   ;; Postgres's change messages read, JSON groundwork-live-updates's own trigger writes
-  metosin/jsonista               {:mvn/version "1.0.2"}}
+  metosin/jsonista               {:mvn/version "1.1.1"}}
 
  :aliases
  {;; the JVM tests:  clojure -X:test  (the Postgres ones need LIVE_UPDATES_TEST_PORT, see README.md)
@@ -31,6 +31,6 @@
          :exec-args   {:dirs ["test-code"]}}
   ;; the browser tests, through shadow-cljs:  npm install && npx shadow-cljs compile test
   :cljs {:extra-paths ["test-code"]
-         :extra-deps  {thheller/shadow-cljs {:mvn/version "3.5.7"}
+         :extra-deps  {thheller/shadow-cljs {:mvn/version "3.7.1"}
                        ;; the Node half's tests: answers through groundwork-node, as an app's
-                       io.github.p4ulcristian/groundwork-node {:git/tag "v0.2.0" :git/sha "c76ae3f"}}}}}
+                       io.github.p4ulcristian/groundwork-node {:git/tag "v0.3.0" :git/sha "9c0179b943ff629a40bc545d70ee5b339a1c1d77"}}}}}
